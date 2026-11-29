@@ -85,14 +85,13 @@ OptionValue pyobj_to_optionvalue(const py::handle& obj) {
 
 Options pyobj_to_options(const py::dict& d) {
   Options opts;
+
   for (const auto& item : d) {
     const std::string key = py::str(item.first);
-    // Convenience: "versus" is always meant to be an Identifier
-    // (Ruby symbol equivalent) in the C++ engine -- accept a plain
-    // Python string here too, instead of requiring
-    // contrek.Identifier("a") explicitly every time.
-    if (key == "versus" && py::isinstance<py::str>(item.second)) {
-      opts[key] = OptionValue(Identifier(item.second.cast<std::string>()));
+    if ((key == "versus" || key == "topology") &&
+        py::isinstance<py::str>(item.second)) {
+      opts[key] = OptionValue(
+          Identifier(item.second.cast<std::string>()));
     } else {
       opts[key] = pyobj_to_optionvalue(item.second);
     }

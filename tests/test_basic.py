@@ -1,5 +1,10 @@
 import numpy as np
-from fixture_helpers import image_path
+from fixture_helpers import (
+    assert_polygons_match,
+    fixture_path,
+    image_path,
+    load_expected_polygons,
+)
 
 import contrek
 
@@ -155,3 +160,23 @@ def test_raw_process_result_to_svg():
 <polygon points="1,1 1,3 5,3 5,1" fill="none" stroke="red" stroke-width="1"/>
 </svg>"""
     assert result.to_svg() == expected
+
+
+def test_planar_topology():
+    chunk = "  1111      2 3       44      "
+    result = contrek.find_polygons(
+        contrek.Bitmap(chunk, 10),
+        options={
+            "topology": "planar",
+            "versus": "a",
+            "bounds": True,
+            "compress": {"linear": True, "uniq": True},
+        },
+        target_color=ord(" "),
+        mode=contrek.MatchMode.NOT_COLOR,
+    )
+    print(result["polygons"])
+    expected = load_expected_polygons(
+        fixture_path("polygon_finder", "planar", "case_11_planar.json")
+    )
+    assert_polygons_match(result["polygons"], expected)
