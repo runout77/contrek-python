@@ -46,11 +46,13 @@ make_result_from_polygons = _contrek.make_result_from_polygons
 RawProcessResult = _contrek.RawProcessResult
 SvgStreamingMerger = _contrek.SvgStreamingMerger
 GeoJsonStreamingMerger = _contrek.GeoJsonStreamingMerger
+CallbackStreamingMerger = _contrek.CallbackStreamingMerger
 VerticalMerger = _contrek.VerticalMerger
 HorizontalMerger = _contrek.HorizontalMerger
 
 __all__ = [
     "Bitmap",
+    "CallbackStreamingMerger",
     "Config",
     "Connectivity",
     "ContourResult",

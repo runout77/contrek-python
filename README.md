@@ -318,6 +318,45 @@ print(geojson)
 # [10.3205687,44.0370324], ....
 ```
 
+## Callback streaming merger
+
+`CallbackStreamingMerger` allows polygons to be streamed directly to a Python function instead of writing them to an SVG or GeoJSON file. The callback receives a batch of finalized polygons whenever they can no longer be affected by subsequent stripe merging. This allows applications to write polygons directly to spatial databases, implement custom output formats or perform further processing without retaining the complete polygon set in memory.
+
+```python
+def callback(polygons):
+    for polygon in polygons:
+        outer = polygon["outer"][:, ::-1]
+        inner = [ring[:, ::-1] for ring in polygon["inner"]]
+        # Process or store the polygon here.
+
+
+merger = contrek.CallbackStreamingMerger(
+    options={
+        "unsafe_mode": True,
+        "compress": {
+            "uniq": True,
+            "linear": True,
+        },
+    },
+    callback=callback,
+)
+```
+
+The merger follows the same interface as `SvgStreamingMerger` and `GeoJsonStreamingMerger`:
+
+```python
+merger.add_tile(tile, flush=is_last_tile)
+```
+
+Once all tiles have been processed, summary metadata can be retrieved using:
+
+```python
+result = merger.process_info()
+```
+
+**Note:** The callback receives polygons in the native coordinate order used internally by the vertical merger. The NumPy slicing shown above swaps the coordinate axes to obtain conventional `(x, y)` coordinates without copying the underlying coordinate data.
+
+
 ## Building results from raw polygon data
 
 `make_result_from_polygons(polygons, width, height)` builds a `RawProcessResult` straight from polygon coordinates you already have — no bitmap or tracing involved. Useful for testing mergers, or feeding in geometry computed elsewhere.

@@ -44,6 +44,7 @@
 #include "SvgStreamingMerger.h"
 #include "VerticalMerger.h"
 #include "polygon/shared/OpencvConverter.h"
+#include "CallbackStreamingMerger.h"
 
 namespace py = pybind11;
 
@@ -424,6 +425,43 @@ private:
   GeoJsonStreamingMerger merger_;
 };
 
+class PyCallbackStreamingMerger {
+ public:
+  PyCallbackStreamingMerger(const py::dict& options, py::function callback)
+      : callback_(std::move(callback)),
+        merger_(0, pyobj_to_options(options),
+                [this](const std::list<Polygon>& polygons) {
+                  py::gil_scoped_acquire acquire;
+
+                  py::list batch;
+                  for (const auto& polygon : polygons) {
+                    batch.append(polygon_to_pydict(polygon));
+                  }
+
+                  callback_(batch);
+                }) {}
+
+  void add_tile(RawProcessResult& tile, bool flush = false) {
+    py::gil_scoped_release release;
+    merger_.add_tile(tile.get(), flush);
+  }
+
+  py::dict process_info() {
+    ::ProcessResult* raw;
+    {
+      py::gil_scoped_release release;
+      raw = merger_.process_info();
+    }
+
+    std::unique_ptr<::ProcessResult> owned(raw);
+    return process_result_to_pydict(*owned);
+  }
+
+ private:
+  py::function callback_;
+  CallbackStreamingMerger merger_;
+};
+
 // In-memory tile merge (no file output) -- e.g. for combining tiles from
 // find_polygons_raw() into one ProcessResult without going through the
 // SVG/GeoJSON streaming path.
@@ -793,6 +831,16 @@ PYBIND11_MODULE(_contrek, m) {
            "Feed one tile's RawProcessResult. Pass flush=True on the last tile.")
       .def("process_info", &PyGeoJsonStreamingMerger::process_info,
            "Finalize the stream and return summary metadata as a dict.");
+
+  py::class_<PyCallbackStreamingMerger>(m, "CallbackStreamingMerger")
+    .def(py::init<py::dict, py::function>(),
+         py::arg("options"), py::arg("callback"),
+         "Streams finalized polygons to a Python callback.")
+    .def("add_tile", &PyCallbackStreamingMerger::add_tile,
+         py::arg("tile"), py::arg("flush") = false,
+         "Feed one tile's RawProcessResult. Pass flush=True on the last tile.")
+    .def("process_info", &PyCallbackStreamingMerger::process_info,
+         "Return summary metadata as a dict.");
 
   py::class_<PyVerticalMerger>(m, "VerticalMerger")
       .def(py::init<int, py::dict>(), py::arg("number_of_threads") = 0, py::arg("options") = py::dict(),
